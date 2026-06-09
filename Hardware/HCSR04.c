@@ -1,0 +1,80 @@
+#include "stm32f10x.h"                  // Device header
+#include "Delay.h"
+void HC_SR04_IO_Init(void)
+{
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB,ENABLE);
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM4,ENABLE);
+    
+    GPIO_InitTypeDef GPIO_InitStructure;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_6;
+    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOB,&GPIO_InitStructure);
+
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_7;
+    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
+    
+    GPIO_Init(GPIOB,&GPIO_InitStructure);
+    
+    TIM_InternalClockConfig(TIM4);
+    
+    TIM_TimeBaseInitTypeDef TIM_TimeBaseStructure;
+    
+    TIM_TimeBaseStructure.TIM_ClockDivision = TIM_CKD_DIV1;
+    TIM_TimeBaseStructure.TIM_CounterMode = TIM_CounterMode_Up;
+    TIM_TimeBaseStructure.TIM_Period = 10000;
+    TIM_TimeBaseStructure.TIM_Prescaler = 720-1;
+    TIM_TimeBaseStructure.TIM_RepetitionCounter = 0;
+    
+    TIM_TimeBaseInit(TIM4,&TIM_TimeBaseStructure);
+}
+
+void TIM4_ON(void)
+{
+    TIM_Cmd(TIM4,ENABLE);
+}
+
+void TIM4_OFF(void)
+{
+    TIM_Cmd(TIM4,DISABLE);
+}
+
+uint32_t Get_Count(void)
+{
+    uint32_t T;
+    T = TIM_GetCounter(TIM4) * 10;
+    TIM_SetCounter(TIM4,0);
+    Delay_ms(50);
+    return T;
+}    
+
+float Get_Distance(void)
+{
+    uint32_t T;
+    float Distance = 0;
+    
+    //确保发送前引脚处于低电平
+    GPIO_ResetBits(GPIOB,GPIO_Pin_6);
+    
+    //发送触发信号
+    GPIO_SetBits(GPIOB,GPIO_Pin_6);
+    Delay_us(10);
+    GPIO_ResetBits(GPIOB,GPIO_Pin_6);
+    
+    while(GPIO_ReadInputDataBit(GPIOB,GPIO_Pin_7) == 0)
+    {
+        
+    }
+	TIM4_ON();
+    while(GPIO_ReadInputDataBit(GPIOB,GPIO_Pin_7) == 1)
+    {
+        
+    }
+    TIM4_OFF();
+    Delay_ms(200);
+    
+    T = Get_Count();
+    Distance = (T * 34.2)/200.0;
+    return Distance / 10;
+}
