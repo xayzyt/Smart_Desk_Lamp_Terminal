@@ -1,15 +1,34 @@
-# dot files
-/.vscode/launch.json
-/.settings
-/.eide/log
-/.eide.usr.ctx.json
+# Build outputs
+/build/
+/bin/
+/obj/
+/out/
+/Objects/
+/Listings/
+*.axf
+*.bin
+*.hex
+*.htm
+*.lnp
+*.map
+*.o
+*.d
+*.dep
+*.crf
+*.lst
 
-# project out
-/build
-/bin
-/obj
-/out
+# Keil and editor user settings
+*.uvguix.*
+*.uvoptx
+/.vscode/
+/.settings/
+/.eide/
+/.cmsis/
 
-# eide template
+# EIDE templates
 *.ept
 *.eide-template
+
+# Operating systems
+.DS_Store
+Thumbs.db
