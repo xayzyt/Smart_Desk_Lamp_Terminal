@@ -1,143 +1,237 @@
-# STM32 Smart Desk Lamp Terminal
+<div align="center">
 
-基于 STM32F10x 的智能学习台灯控制终端。项目将 OLED 菜单、学习倒计时、环境数据采集、灯光控制、串口指令和语音提醒整合到一个裸机应用中，用于练习多传感器驱动与人机交互。
+# Smart Desk Lamp Terminal
 
-> A bare-metal STM32F10x smart desk lamp terminal featuring an OLED menu, study timer, environmental sensing, lighting control, serial commands, and voice reminders.
+### 基于 STM32F103C8T6 的智能学习台灯控制终端
 
-![C](https://img.shields.io/badge/C-00599C?style=flat-square&logo=c&logoColor=white)
-![STM32](https://img.shields.io/badge/STM32F10x-03234B?style=flat-square&logo=stmicroelectronics&logoColor=white)
-![Keil](https://img.shields.io/badge/Keil_MDK-1F6FEB?style=flat-square)
+集 OLED 菜单、环境感知、学习计时、灯光控制、语音提醒与 Modbus RTU 于一体的裸机嵌入式项目。
 
-![智能台灯环境数据显示](docs/images/sensor-dashboard.jpg)
+[![MCU](https://img.shields.io/badge/MCU-STM32F103C8T6-03234B?style=flat-square&logo=stmicroelectronics&logoColor=white)](https://www.st.com/en/microcontrollers-microprocessors/stm32f103c8.html)
+![Language](https://img.shields.io/badge/Language-C-00599C?style=flat-square&logo=c&logoColor=white)
+![Toolchain](https://img.shields.io/badge/Toolchain-ARMCC_5.06-1F6FEB?style=flat-square)
+![Protocol](https://img.shields.io/badge/Protocol-Modbus_RTU-E34F26?style=flat-square)
+![Bare Metal](https://img.shields.io/badge/System-Bare_Metal-6A5ACD?style=flat-square)
 
-## 功能
+[功能亮点](#功能亮点) · [系统架构](#系统架构) · [Modbus RTU](#modbus-rtu) · [构建烧录](#构建与烧录) · [目录结构](#目录结构)
 
-- OLED 中文菜单：学习模式、时间设置、环境数据显示和灯光设置
-- 学习倒计时：提供预设时长和自定义时长
-- 环境采集：光照度、距离、温度和湿度
-- 时间管理：DS1302 日期时间读取与菜单内设置
-- 灯光控制：多路灯开关、亮度挡位和 RGB 灯效速度
-- 串口控制：通过 USART2 接收灯光控制指令
-- 语音提醒：学习剩余时间、坐姿距离、环境过亮或过暗等提示
+<img src="docs/images/sensor-dashboard.jpg" alt="智能台灯环境数据页面实机效果" width="760">
+
+</div>
+
+## 项目简介
+
+本项目以 STM32F103C8T6 为主控，将台灯控制、学习辅助和环境监测整合到同一套裸机程序中。用户可以通过四枚实体按键操作 OLED 中文菜单，也可以通过 USART2 语音指令或 USART3/RS485 Modbus RTU 主站读取传感器数据、控制灯光。
+
+项目采用 STM32 标准外设库开发，不依赖 RTOS。传感器数据由主循环分时采集并缓存，Modbus 请求只读取最近一次有效数据，以缩短协议响应时间；HC-SR04 的 Echo 等待带有超时保护，异常时不会永久阻塞系统。
+
+## 功能亮点
+
+| 功能 | 实现内容 |
+| --- | --- |
+| 人机交互 | 0.96 英寸 OLED 中文菜单、四按键导航、日期与时间显示 |
+| 学习辅助 | 预设/自定义倒计时、剩余时间提醒、学习状态管理 |
+| 环境感知 | BH1750 光照、DHT11 温湿度、HC-SR04 距离、HC-SR501 人体感应 |
+| 灯光控制 | 两路台灯、大灯、RGB 固定颜色及动态灯效、亮度和速度调节 |
+| 语音交互 | USART2 接收控制指令并向语音模块发送提醒数据 |
+| 工业通信 | USART3 + RS485，支持 Modbus RTU `0x03`、`0x04`、`0x06` |
+| 稳定性设计 | Modbus 双接收缓冲、CRC 校验、异常响应、传感器缓存、测距超时退出 |
 
 ## 实物效果
 
 | 环境数据页 | 主菜单 |
-| --- | --- |
-| ![环境数据显示](docs/images/sensor-dashboard.jpg) | ![OLED 主菜单](docs/images/main-menu.jpg) |
-
-环境数据页展示了光照度、距离、湿度和温度；主菜单提供学习模式、时间设置和数据显示入口。
+| :---: | :---: |
+| <img src="docs/images/sensor-dashboard.jpg" alt="环境数据显示" width="430"> | <img src="docs/images/main-menu.jpg" alt="OLED 主菜单" width="430"> |
+| 光照、距离、湿度与温度 | 学习模式、时间设置与数据显示 |
 
 ## 系统架构
 
 ```mermaid
 flowchart LR
-    Keys["实体按键"] --> App["菜单与学习模式"]
-    UART["USART2 控制端"] --> App
-    RTC["DS1302 时钟"] --> App
-    Light["BH1750 光照"] --> App
-    Temp["DHT11 温湿度"] --> App
-    Distance["HC-SR04 距离"] --> App
-    PIR["HC-SR501 人体感应"] --> App
-    App --> OLED["OLED 显示"]
-    App --> Lamps["多路灯光"]
-    App --> RGB["TIM3 PWM / RGB 灯"]
-    App --> Voice["串口语音模块"]
-    App --> Beep["蜂鸣器"]
+    subgraph Input[输入与感知]
+        KEY[四枚按键]
+        BH[BH1750]
+        DHT[DHT11]
+        US[HC-SR04]
+        PIR[HC-SR501]
+        RTC[DS1302]
+    end
+
+    subgraph Core[STM32F103C8T6]
+        APP[菜单与学习逻辑]
+        CACHE[传感器缓存]
+        MB[Modbus RTU 从站]
+    end
+
+    subgraph Output[显示与执行]
+        OLED[OLED 中文界面]
+        LAMP[多路台灯]
+        RGB[RGB 灯效]
+        VOICE[语音模块]
+        BEEP[蜂鸣器]
+    end
+
+    BH --> CACHE
+    DHT --> CACHE
+    US --> CACHE
+    PIR --> APP
+    RTC --> APP
+    KEY --> APP
+    CACHE --> APP
+    CACHE --> MB
+    MASTER[RS485 主站] <-->|USART3| MB
+    VOICE <-->|USART2| APP
+    APP --> OLED
+    APP --> LAMP
+    APP --> RGB
+    APP --> BEEP
+    MB --> LAMP
+    MB --> RGB
 ```
 
-## 模块说明
+### 外设与定时器分工
 
-| 模块 | 作用 | 主要接口 |
+| 资源 | 用途 | 关键参数 |
 | --- | --- | --- |
-| OLED | 中文菜单、倒计时与环境数据显示 | 软件 I2C |
-| BH1750 | 环境光照度采集 | I2C |
-| DHT11 | 温湿度采集 | 单总线 GPIO |
-| HC-SR04 | 使用距离检测，可用于坐姿提醒 | GPIO + TIM4 |
-| HC-SR501 | 人体存在检测接口 | GPIO |
-| DS1302 | 日期与时间保持 | 三线串行接口 |
-| RGB LED | 颜色与动态灯效 | TIM3 三通道 PWM |
-| USART2 | 外部控制与语音数据发送 | UART, 9600 baud |
+| USART2 | 语音模块与控制指令 | `9600 8N1` |
+| USART3 | RS485 / Modbus RTU | `9600 8N1`，从站地址 `0x01` |
+| TIM1 | 1 ms 系统节拍、学习倒计时、RGB 动态效果 | 更新中断 |
+| TIM2 | Modbus RTU 帧间隔检测 | 3.5 字符时间约 `3.65 ms` |
+| TIM3 | RGB LED 三通道 PWM | CH1 / CH2 / CH3 |
+| TIM4 | HC-SR04 Echo 脉宽计时 | 10 μs 计数，40 ms 超时 |
 
-## 交互与数据流
+### 主要硬件连接
 
-```mermaid
-stateDiagram-v2
-    [*] --> MainMenu
-    MainMenu --> StudyMode: 选择学习模式
-    MainMenu --> TimeSetting: 设置时间
-    MainMenu --> SensorView: 显示数据
-    MainMenu --> LampSetting: 灯光设置
-    StudyMode --> Countdown: 预设或自定义时长
-    Countdown --> Reminder: 时间 / 距离 / 光照异常
-    Reminder --> Countdown
-    TimeSetting --> MainMenu: 保存或返回
-    SensorView --> MainMenu: 返回
-    LampSetting --> MainMenu: 返回
-```
+| 模块 | STM32 引脚/接口 |
+| --- | --- |
+| USART2 | PA2 (TX)、PA3 (RX) |
+| RS485 | PB10 (TX)、PB11 (RX)、PC13 (DE/RE) |
+| HC-SR04 | PB6 (Trig)、PB7 (Echo) |
+| DHT11 | PA5 |
+| DS1302 | PA12 (CE)、PA8 (CLK)、PA11 (DATA) |
+| OLED | PB8、PB9，软件 I²C |
+| BH1750 | PC15 (SCL)、PC14 (SDA)，软件 I²C |
+| 按键 | PB12、PB13、PB14、PB15 |
+| RGB LED | PA6、PA7、PB0，TIM3 PWM |
 
-学习模式运行时会读取距离和光照数据，并根据代码中的阈值发送语音提醒：
+> 实际接线前请同时核对原理图与各模块供电电压，不要仅依赖本表。
 
-- 距离小于 `10 cm`：提示调整坐姿
-- 光照低于 `300 lx`：提示环境过暗
-- 光照高于 `3000 lx`：提示环境过亮
-- 倒计时剩余 5 分钟：发送学习时间提醒
+## Modbus RTU
 
-## 代码结构
+设备作为地址为 `0x01` 的 Modbus RTU 从站，通过 USART3 和 RS485 收发器通信。支持读取保持寄存器、读取输入寄存器和写单个保持寄存器。
+
+### 输入寄存器（功能码 `0x04`）
+
+| 地址 | 数据 | 单位/换算 | 访问 |
+| --- | --- | --- | --- |
+| `0x0000` | 光照度缓存 | lx | 只读 |
+| `0x0001` | 温度缓存 | 实际值 × 10 | 只读 |
+| `0x0002` | 湿度缓存 | 实际值 × 10 | 只读 |
+| `0x0003` | 距离缓存 | cm | 只读 |
+| `0x0004` | 学习模式状态 | 枚举值 | 只读 |
+
+### 保持寄存器（功能码 `0x03` / `0x06`）
+
+| 地址 | 控制对象 | 合法值 | 访问 |
+| --- | --- | --- | --- |
+| `0x0100` | 台灯 1 | `0` 关，`1` 开 | 读写 |
+| `0x0101` | 台灯 2 档位 | `0` ~ `4` | 读写 |
+| `0x0102` | RGB 模式 | `0` ~ `10` | 读写 |
+| `0x0103` | 大灯 | `0` 关，`1` 开 | 读写 |
+| `0x0104` | RGB 动态速度 | `0` ~ `2` | 读写 |
+
+协议实现会拒绝 CRC 错误帧，并对非法功能码、非法寄存器地址和非法写入值返回标准异常响应。`0x06` 写入成功后原样回显完整 8 字节请求帧。
+
+## 软件设计
+
+### 传感器缓存
+
+BH1750、DHT11 和 HC-SR04 由主程序按 `400 ms` 步进轮流采集，每种传感器约 `1.2 s` 更新一次。OLED 和 Modbus 共用最近一次有效缓存，避免 Modbus 请求处理直接触发阻塞式采集。
+
+### 主循环调度
 
 ```text
-User/
-  main.c                 菜单、学习模式和灯光业务逻辑
-  stm32f10x_it.c         中断入口
-Hardware/
-  BH1750.c               光照传感器
-  DHT11.c                温湿度传感器
-  HCSR04.c               超声波测距
-  HC_SR501.c             人体感应
-  RTC.c                  DS1302 时钟
-  OLED.c                 OLED 显示
-  LED.c                  灯光与 RGB PWM
-  Key.c / BEEP.c         按键与蜂鸣器
-System/
-  IIC.c / UART.c         软件 I2C 与串口
-  Delay.c / Time.c       延时和定时基础
-Library/                 STM32 标准外设库
-Start/                   CMSIS 与启动文件
+Modbus_Poll()
+    ↓
+Sensor_Cache_Update()
+    ↓
+按键与 USART2 指令处理
+    ↓
+当前页面刷新 / 学习模式逻辑
 ```
+
+### 提醒规则
+
+- 距离小于 `10 cm`：提醒调整坐姿
+- 光照低于 `300 lx`：提醒环境过暗
+- 光照高于 `3000 lx`：提醒环境过亮
+- 倒计时剩余 5 分钟：发送学习时间提醒
 
 ## 构建与烧录
 
-### 环境
+### 开发环境
 
-- STM32F10x 开发板
-- Keil MDK 与 STM32F1 Device Family Pack
+- Keil MDK 5
+- ARM Compiler 5.06 update 5 (build 528)
+- STM32F1 Device Family Pack
 - ST-Link 或兼容下载器
-- BH1750、DHT11、HC-SR04、DS1302、OLED 等对应外设
 
-### 步骤
+### Keil MDK
 
-1. 使用 Keil 打开 `Project.uvprojx`。
-2. 检查目标芯片、时钟、下载算法和硬件接线。
-3. 编译工程并烧录到开发板。
-4. 上电后使用板载按键进入不同菜单。
-5. 如需串口控制或语音模块，将 USART2 配置为 `9600 8N1`。
+1. 克隆仓库并进入项目目录。
 
-## 我的实现
+   ```bash
+   git clone https://github.com/xayzyt/Smart_Desk_Lamp_Terminal.git
+   cd Smart_Desk_Lamp_Terminal
+   ```
 
-- 完成 STM32 标准外设库工程集成和各硬件模块驱动
-- 编写 OLED 中文菜单、页面切换和按键交互
-- 实现学习倒计时、时间设置及环境数据显示
-- 实现多路灯控制、RGB PWM 灯效和串口指令处理
-- 将距离、光照和剩余时间条件接入语音提醒逻辑
+2. 使用 Keil 打开 `Project.uvprojx`。
+3. 确认目标器件为 `STM32F103C8`，编译器为 ARM Compiler 5。
+4. 检查下载算法、调试器和实际硬件接线。
+5. 执行 Build，随后通过 ST-Link 下载运行。
 
-## 当前限制
+### EIDE / VS Code
 
-- 主业务集中在 `User/main.c`，页面和灯效逻辑较长，后续可按状态机拆分
-- 多个传感器读取包含阻塞式延时，会影响菜单刷新和指令响应
-- HC-SR04 等待 Echo 电平时没有超时保护，传感器异常时可能阻塞
-- 当前阈值直接写在业务代码中，尚未提供掉电保存和菜单配置
-- 照片展示的是开发板联调状态，尚未安装到完整台灯外壳
+仓库包含 `Project.code-workspace`。安装 EIDE 并导入 `Project.uvprojx` 后，可在 VS Code 中完成构建和烧录。本地生成的 `.eide/`、`.vscode/` 与 `build/` 已加入忽略规则，不会污染版本历史。
 
-## 使用说明
+最近一次本地构建结果：
 
-本项目用于嵌入式学习与作品展示。硬件连接和阈值应根据实际开发板、电源和使用环境重新校准。
+```text
+ARM Compiler 5.06 update 5
+Code: 28,310 B    RO-data: 4,534 B
+RW-data: 220 B    ZI-data: 2,964 B
+ROM: 32.29 KiB / 64 KiB
+RAM: 3.11 KiB / 20 KiB
+```
+
+## 目录结构
+
+```text
+Smart_Desk_Lamp_Terminal/
+├─ User/                  主程序、业务逻辑与中断入口
+├─ Hardware/              OLED、RTC、传感器、按键及灯光驱动
+├─ System/                延时、I²C、串口、RS485 与 Modbus RTU
+├─ Library/               STM32 标准外设库
+├─ Start/                 CMSIS、系统启动与芯片头文件
+├─ DebugConfig/           Keil 调试配置
+├─ docs/images/           README 实机图片
+├─ Project.uvprojx        Keil MDK 工程文件
+└─ Project.code-workspace VS Code 工作区
+```
+
+## 当前状态
+
+- [x] OLED 中文菜单与按键交互
+- [x] 学习倒计时与语音提醒
+- [x] 光照、温湿度和距离采集
+- [x] 多路灯光及 RGB 动态灯效
+- [x] USART2 语音控制
+- [x] USART3 / RS485 Modbus RTU
+- [x] Modbus CRC、异常响应与寄存器范围校验
+- [x] 传感器缓存与 HC-SR04 超时保护
+- [ ] 参数掉电保存
+- [ ] 主业务状态机模块化
+- [ ] 完整台灯外壳与 PCB 集成
+
+## 说明
+
+本项目用于嵌入式系统学习、课程设计和作品展示。传感器阈值、引脚连接与供电方案应根据实际硬件重新校准。若内容对你有帮助，欢迎 Star 或提交 Issue 交流。

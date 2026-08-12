@@ -16,26 +16,30 @@
 #include "LED.h"
 #include "stdio.h"
 #include "stdlib.h"
-/* OLED 菜单光标位置，单位为像素。 */
+/* OLED 菜单状态：坐标数组保存各级菜单光标的像素位置。 */
 uint8_t Set_Main_GB[3] = {25,41,57};            //主界面光标位置
 uint8_t return_page_GB[4] = {21,29,38,46};			//翻转界面光标
 //extern uint8_t  GB_Radius ;
+
+/* 灯光与页面状态由本地按键、USART2 语音命令和 Modbus 共用。 */
 uint8_t Mode = 0;								//进入三大模式标志位
 uint8_t return_led1 = 0;						//第一个台灯按键
 volatile uint8_t return_led3 = 0;						//大灯按键
 volatile uint8_t return_dangwei = 0;						//调节第二个台灯挡位的标志位
-float lrght;
-float Distance;
+float lrght;                                      //最近一次有效光照缓存，单位 lx
+float Distance;                                  //最近一次有效距离缓存，单位 cm
 uint8_t return_page = 0; 						//进入翻转界面led灯的标志位
 volatile uint8_t return_RGB = 0;							//三色灯的状态
 extern volatile uint8_t rgb_led_state;
 extern volatile uint16_t return_rgb_led_count;
 volatile uint8_t rgb_led_speed = 0;
+/* RTC 设置界面使用的日期、时间和光标状态。 */
 int16_t Data_Buf[3] = {00,01,01};						//日期变量数组
 int16_t Time_Buf[3] = {00,00,00};						//时间变量数组
 uint8_t GB_count = 0;									//修改指定的数据的变量
 uint8_t gb_x[6] = {41,65,89,25,49,73};
 uint8_t gb_y[2] = {34,50};
+/* 学习模式状态；volatile 变量会被 TIM1 中断和主循环共同访问。 */
 volatile uint8_t stu_mode_gb = 0;										//学习模式之下的光标
 uint8_t stu_page1 = 0;											//学习模式时间选择界面
 uint8_t stu_page2 = 0;											//自定义学习时间的界面
@@ -151,12 +155,14 @@ static void Sensor_Cache_Update(void)
 	uint32_t CurrentTick = sensor_cache_tick;
 	float MeasuredDistance;
 
+	/* 无符号减法可以正确处理 32 位毫秒计数回绕。 */
 	if ((uint32_t)(CurrentTick - LastUpdateTick) < SENSOR_CACHE_STEP_MS)
 	{
 		return;
 	}
 	LastUpdateTick = CurrentTick;
 
+	/* 分散阻塞式采集，避免三个传感器在同一轮主循环连续占用 CPU。 */
 	if (SensorStep == 0U)
 	{
 		lrght = Get_BH1750();
@@ -169,6 +175,7 @@ static void Sensor_Cache_Update(void)
 	else
 	{
 		MeasuredDistance = Get_Distance();
+		/* 超时返回负数时保留上一次有效缓存，供界面和 Modbus 继续读取。 */
 		if (MeasuredDistance >= 0.0f)
 		{
 			Distance = MeasuredDistance;
@@ -203,6 +210,7 @@ int main(void)
 	LED_USB_Init();
 	RGB_LED_Init();
 	
+	/* 裸机主循环调度顺序：协议响应 -> 传感器缓存 -> 按键与当前页面。 */
 	while(1)
 	{
 		/* Modbus 必须在主循环持续轮询，及时处理串口中断封存的完整帧。 */

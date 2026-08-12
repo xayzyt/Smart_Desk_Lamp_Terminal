@@ -15,8 +15,13 @@
 #define MODBUS_FUNCTION_READ_INPUT     0x04
 #define MODBUS_FUNCTION_WRITE_SINGLE   0x06
 
+/* 初始化 USART3 接收中断和 TIM2 帧间隔检测。 */
 void Modbus_RTU_Init(void);
+
+/* 在主循环中调用，解析并响应已经接收完整的请求帧。 */
 void Modbus_Poll(void);
+
+/* 计算 Modbus CRC16；返回值低字节应先发送。 */
 uint16_t Modbus_CRC16(const uint8_t *Data, uint16_t Length);
 
 #endif

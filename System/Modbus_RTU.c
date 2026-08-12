@@ -32,12 +32,12 @@ extern void Lamp_Set_RGB_Speed(uint8_t Speed);
 
 /* 接收中断写入当前缓冲区，主循环解析已经封存的另一块缓冲区。 */
 static uint8_t Modbus_RxBuffer[2][MODBUS_RX_BUFFER_SIZE];
-static volatile uint8_t Modbus_RxActive = 0;
-static volatile uint16_t Modbus_RxLength = 0;
-static volatile uint8_t Modbus_RxOverflow = 0;
-static volatile uint8_t Modbus_FramePending = 0;
-static volatile uint8_t Modbus_FrameIndex = 0;
-static volatile uint16_t Modbus_FrameLength = 0;
+static volatile uint8_t Modbus_RxActive = 0;       //中断当前写入的缓冲区编号
+static volatile uint16_t Modbus_RxLength = 0;      //当前接收帧长度
+static volatile uint8_t Modbus_RxOverflow = 0;     //接收长度超过缓冲区标志
+static volatile uint8_t Modbus_FramePending = 0;   //存在待主循环处理的完整帧
+static volatile uint8_t Modbus_FrameIndex = 0;     //待处理帧所在缓冲区编号
+static volatile uint16_t Modbus_FrameLength = 0;   //待处理帧长度
 static uint8_t Modbus_TxBuffer[MODBUS_TX_BUFFER_SIZE];
 
 /* 使用 TIM2 检测 Modbus RTU 帧间隔，而不是依赖固定长度接收。 */
@@ -129,6 +129,7 @@ static uint16_t Modbus_ReadHoldingRegister(uint16_t Address)
 
 static uint8_t Modbus_IsInputRangeValid(uint16_t Address, uint16_t Quantity)
 {
+	/* 同时限制起始地址、数量和结束地址，防止访问越过映射边界。 */
 	return (Address <= 0x0004U &&
 			Quantity > 0U && Quantity <= 5U &&
 			(Address + Quantity) <= 0x0005U);
@@ -143,6 +144,7 @@ static uint8_t Modbus_IsHoldingRangeValid(uint16_t Address, uint16_t Quantity)
 
 static uint8_t Modbus_WriteHoldingRegister(uint16_t Address, uint16_t Value)
 {
+	/* 写入前校验每个控制量的合法范围，失败时由调用者返回异常码 0x03。 */
 	switch (Address)
 	{
 		case 0x0100:
@@ -210,6 +212,7 @@ static void Modbus_HandleFrame(const uint8_t *Frame, uint16_t Length)
 		return;
 	}
 
+	/* CRC 和从站地址通过后，才允许读取或改变设备状态。 */
 	Function = Frame[1];
 	Address = ((uint16_t)Frame[2] << 8) | Frame[3];
 
@@ -300,6 +303,7 @@ static void Modbus_HandleFrame(const uint8_t *Frame, uint16_t Length)
 		return;
 	}
 
+	/* 当前未实现的功能码返回 Illegal Function。 */
 	Modbus_SendException(Function, 0x01);
 }
 

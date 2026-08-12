@@ -1,6 +1,8 @@
 #ifndef __MAIN_H
 #define __MAIN_H
 
+/* 主程序共享数据和灯光控制接口。 */
+
 /* 传感器数据：整数位和小数位分开保存，Modbus 返回时按 ×10 组合。 */
 uint8_t Humi_Z,Humi_X,Tem_Z,Tem_X;     //温湿度
 
@@ -18,7 +20,9 @@ uint8_t Notice_Buf_00008[9]={0x7E,0x09,0xFF,0xFF,07,0x00,0x08,0x94,0xEF};   // �
 extern volatile uint8_t usart2_buf[2];
 extern struct Time_Data Time_Dat;
 
-/* 提供给本地按键界面和 Modbus 控制层共用的灯光控制接口。 */
+/* 提供给本地按键界面和 Modbus 控制层共用的灯光控制接口。
+ * State：0 关闭，非 0 开启；Level：0~4；Mode：0~10；Speed：0~2。
+ */
 void Lamp_Set_LED1(uint8_t State);
 void Lamp_Set_LED2_Level(uint8_t Level);
 void Lamp_Set_LED3(uint8_t State);
