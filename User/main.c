@@ -6,6 +6,7 @@
 #include "BH1750.h"
 #include "IIC.h"
 #include "UART.h"
+#include "Modbus_RTU.h"
 #include "Key.h"
 #include "Time.h"
 #include "RTC.h"
@@ -15,53 +16,142 @@
 #include "LED.h"
 #include "stdio.h"
 #include "stdlib.h"
-uint8_t Set_Main_GB[3] = {25,41,57};            //Ö÷½çÃæ¹â±êÎ»ÖÃ
-uint8_t return_page_GB[4] = {21,29,38,46};			//·­×ª½çÃæ¹â±ê
+/* OLED èœå•å…‰æ ‡ä½ç½®ï¼Œå•ä½ä¸ºåƒç´ ã€‚ */
+uint8_t Set_Main_GB[3] = {25,41,57};            //ä¸»ç•Œé¢å…‰æ ‡ä½ç½®
+uint8_t return_page_GB[4] = {21,29,38,46};			//ç¿»è½¬ç•Œé¢å…‰æ ‡
 //extern uint8_t  GB_Radius ;
-uint8_t Mode = 0;								//½øÈëÈý´óÄ£Ê½±êÖ¾Î»
-uint8_t return_led1 = 0;						//µÚÒ»¸öÌ¨µÆ°´¼ü
-uint8_t return_led3 = 0;						//´óµÆ°´¼ü
-uint8_t return_dangwei = 0;						//µ÷½ÚµÚ¶þ¸öÌ¨µÆµ²Î»µÄ±êÖ¾Î»
+uint8_t Mode = 0;								//è¿›å…¥ä¸‰å¤§æ¨¡å¼æ ‡å¿—ä½
+uint8_t return_led1 = 0;						//ç¬¬ä¸€ä¸ªå°ç¯æŒ‰é”®
+volatile uint8_t return_led3 = 0;						//å¤§ç¯æŒ‰é”®
+volatile uint8_t return_dangwei = 0;						//è°ƒèŠ‚ç¬¬äºŒä¸ªå°ç¯æŒ¡ä½çš„æ ‡å¿—ä½
 float lrght;
 float Distance;
-uint8_t return_page = 0; 						//½øÈë·­×ª½çÃæledµÆµÄ±êÖ¾Î»
-uint8_t return_RGB = 0;							//ÈýÉ«µÆµÄ×´Ì¬
-extern uint8_t rgb_led_state;
-extern uint16_t return_rgb_led_count;
-uint8_t rgb_led_speed = 0;
-int16_t Data_Buf[3] = {00,01,01};						//ÈÕÆÚ±äÁ¿Êý×é
-int16_t Time_Buf[3] = {00,00,00};						//Ê±¼ä±äÁ¿Êý×é
-uint8_t GB_count = 0;									//ÐÞ¸ÄÖ¸¶¨µÄÊý¾ÝµÄ±äÁ¿
+uint8_t return_page = 0; 						//è¿›å…¥ç¿»è½¬ç•Œé¢ledç¯çš„æ ‡å¿—ä½
+volatile uint8_t return_RGB = 0;							//ä¸‰è‰²ç¯çš„çŠ¶æ€
+extern volatile uint8_t rgb_led_state;
+extern volatile uint16_t return_rgb_led_count;
+volatile uint8_t rgb_led_speed = 0;
+int16_t Data_Buf[3] = {00,01,01};						//æ—¥æœŸå˜é‡æ•°ç»„
+int16_t Time_Buf[3] = {00,00,00};						//æ—¶é—´å˜é‡æ•°ç»„
+uint8_t GB_count = 0;									//ä¿®æ”¹æŒ‡å®šçš„æ•°æ®çš„å˜é‡
 uint8_t gb_x[6] = {41,65,89,25,49,73};
 uint8_t gb_y[2] = {34,50};
-uint8_t stu_mode_gb = 0;										//Ñ§Ï°Ä£Ê½Ö®ÏÂµÄ¹â±ê
-uint8_t stu_page1 = 0;											//Ñ§Ï°Ä£Ê½Ê±¼äÑ¡Ôñ½çÃæ
-uint8_t stu_page2 = 0;											//×Ô¶¨ÒåÑ§Ï°Ê±¼äµÄ½çÃæ
-int16_t stu_time_buf[3] = {0,59,59};							//Ñ§Ï°Ê±¼äÊ±·ÖÃë		
+volatile uint8_t stu_mode_gb = 0;										//å­¦ä¹ æ¨¡å¼ä¹‹ä¸‹çš„å…‰æ ‡
+uint8_t stu_page1 = 0;											//å­¦ä¹ æ¨¡å¼æ—¶é—´é€‰æ‹©ç•Œé¢
+uint8_t stu_page2 = 0;											//è‡ªå®šä¹‰å­¦ä¹ æ—¶é—´çš„ç•Œé¢
+volatile int16_t stu_time_buf[3] = {0,59,59};							//å­¦ä¹ æ—¶é—´æ—¶åˆ†ç§’		
 uint8_t stu_time_zdy_xg = 0;
-int16_t stu_time_zdy_buf[3] = {0,59,59};
+volatile int16_t stu_time_zdy_buf[3] = {0,59,59};
 uint8_t stu_time_zdy_gb[3] = {32,56,80};
 uint8_t stu_page3 = 0;
-uint8_t stu_time_stop=0;
+volatile uint8_t stu_time_stop=0;
 uint8_t stu_time_jg = 0;
+/* å°†åè¿›åˆ¶æ•´æ•°å…ˆè½¬æˆå­—ç¬¦ä¸²ï¼Œå†æŒ‰åå…­è¿›åˆ¶æ–‡æœ¬è§£æžã€‚ */
 int hex_int_to_decimal(int hex_int) 
 {
     char hex_str[20];
-    sprintf(hex_str, "%d", hex_int);  // ×ªÎª×Ö·û´®
-    return (int)strtol(hex_str, NULL, 16);  // Ê®Áù½øÖÆ×ªÊ®½øÖÆ
+    sprintf(hex_str, "%d", hex_int);  // è½¬ä¸ºå­—ç¬¦ä¸²
+    return (int)strtol(hex_str, NULL, 16);  // åå…­è¿›åˆ¶è½¬åè¿›åˆ¶
 }
 
 extern void time1_Init(uint16_t ARR,uint16_t PSC);
+
+void Lamp_Set_LED1(uint8_t State)
+{
+	/* å°ç¯1åªæœ‰å¼€/å…³ä¸¤ç§çŠ¶æ€ï¼Œç»Ÿä¸€ç”±æ­¤å‡½æ•°æ›´æ–°çŠ¶æ€å˜é‡å’Œ GPIOã€‚ */
+	if (State != 0U)
+	{
+		return_led1 = 1U;
+	}
+	else
+	{
+		return_led1 = 0U;
+	}
+	LED1(return_led1);
+}
+
+void Lamp_Set_LED2_Level(uint8_t Level)
+{
+	/* å°ç¯2æ”¯æŒ 0~4 æ¡£ï¼›å½“å‰ç¡¬ä»¶ä»…åœ¨ 0 æ¡£å’Œ 4 æ¡£åˆ‡æ¢è¾“å‡ºç”µå¹³ã€‚ */
+	if (Level > 4U)
+	{
+		Level = 4U;
+	}
+	return_dangwei = Level;
+	if (Level == 0U)
+	{
+		LED2(0);
+	}
+	else if (Level == 4U)
+	{
+		LED2(1);
+	}
+}
+
+void Lamp_Set_LED3(uint8_t State)
+{
+	/* å¤§ç¯å¼€å…³æŽ§åˆ¶ï¼ŒåŒæ—¶ä¿ç•™çŠ¶æ€ä¾› Modbus è¯»å–ã€‚ */
+	if (State != 0U)
+	{
+		return_led3 = 1U;
+	}
+	else
+	{
+		return_led3 = 0U;
+	}
+	LED3(return_led3);
+}
+
+void Lamp_Set_RGB_Mode(uint8_t ModeValue)
+{
+	/* 0~7 ä¸ºå›ºå®šé¢œè‰²ï¼Œ8~10 ä¸ºåŠ¨æ€æ•ˆæžœï¼›è¶…å‡ºèŒƒå›´æ—¶å›žåˆ°å…³é—­æ¨¡å¼ã€‚ */
+	if (ModeValue > 10U)
+	{
+		ModeValue = 0U;
+	}
+	return_RGB = ModeValue;
+	return_rgb_led_count = 0U;
+	if (ModeValue >= 8U)
+	{
+		rgb_led_state = ModeValue - 8U;
+	}
+	else
+	{
+		rgb_led_state = 0U;
+	}
+	if (ModeValue < 8U)
+	{
+		RGB_LED_SetMode(ModeValue);
+	}
+	else
+	{
+		RGB_LED_EffectUpdate(ModeValue, rgb_led_speed, 0U);
+	}
+}
+
+void Lamp_Set_RGB_Speed(uint8_t Speed)
+{
+	/* RGB åŠ¨æ€æ•ˆæžœé€Ÿåº¦èŒƒå›´ä¸º 0~2ï¼Œä¿®æ”¹é€Ÿåº¦åŽä»Žå½“å‰æ•ˆæžœèµ·ç‚¹é‡æ–°è®¡æ—¶ã€‚ */
+	if (Speed > 2U)
+	{
+		Speed = 2U;
+	}
+	rgb_led_speed = Speed;
+	return_rgb_led_count = 0U;
+}
+
 int main(void)
 {
 
 	uint8_t Key_Num;
-	uint8_t i = 0;								//Ö÷½çÃæ¹â±êÎ»ÖÃ±äÁ¿
-	uint8_t j = 0;								//µÆ½çÃæ¹â±êÎ»ÖÃ±äÁ¿
+	uint8_t i = 0;								//ä¸»ç•Œé¢å…‰æ ‡ä½ç½®å˜é‡
+	uint8_t j = 0;								//ç¯ç•Œé¢å…‰æ ‡ä½ç½®å˜é‡
+	/* å¤–è®¾åˆå§‹åŒ–é¡ºåºï¼šä¼ æ„Ÿå™¨/æ˜¾ç¤ºã€ä¸²å£åè®®ã€æ—¶é’Ÿå®šæ—¶å™¨å’Œç¯å…‰è¾“å‡ºã€‚ */
 	IIC_Init();
 	HC_SR04_IO_Init();
 	OLED_Init();
 	USART2_Init(9600);
+	Modbus_RTU_Init();
 	DS1302_Init();
 	time1_Init(1000-1,72-1);
 	Key_Init();
@@ -73,18 +163,22 @@ int main(void)
 	
 	while(1)
 	{
+		/* Modbus å¿…é¡»åœ¨ä¸»å¾ªçŽ¯æŒç»­è½®è¯¢ï¼ŒåŠæ—¶å¤„ç†ä¸²å£ä¸­æ–­å°å­˜çš„å®Œæ•´å¸§ã€‚ */
+		Modbus_Poll();
 		Key_Num = Get_Key();
 		
 		switch(Key_Num)
 		{
 			case 0:
+				/* æ— æœ¬åœ°æŒ‰é”®æ—¶åˆ·æ–°æ—¶é—´ã€å¤„ç†è¿œç¨‹æŽ§åˆ¶å‘½ä»¤å¹¶æ˜¾ç¤ºä¸»ç•Œé¢ã€‚ */
 				DS1302_Read_GetTime();
-				if(usart2_buf[1]==0x01){usart2_buf[1] =0x00;LED3(1);}
-				else if(usart2_buf[1]==0x02){usart2_buf[1] =0x00;LED3(0);}
+				/* è¿œç¨‹å‘½ä»¤ï¼š01/02 æŽ§åˆ¶å¤§ç¯ï¼Œ03/04/05 è°ƒèŠ‚å°ç¯2ï¼Œ06 å…³é—­å°ç¯2ï¼Œ09/0A å…¨å¼€/å…¨å…³ã€‚ */
+				if(usart2_buf[1]==0x01){usart2_buf[1] =0x00;Lamp_Set_LED3(1);}
+				else if(usart2_buf[1]==0x02){usart2_buf[1] =0x00;Lamp_Set_LED3(0);}
 //				OLED_ShowHexNum(0,33,usart2_buf[1],2,OLED_8X16);
-				else if(usart2_buf[1]==0x03){usart2_buf[1] =0x00;return_dangwei=1;}
-				else if(usart2_buf[1]==0x04){usart2_buf[1] =0x00;return_dangwei--;if(return_dangwei==0)return_dangwei=0;}
-				else if(usart2_buf[1]==0x05){usart2_buf[1] =0x00;return_dangwei++;if(return_dangwei>3)return_dangwei=3;}
+				else if(usart2_buf[1]==0x03){usart2_buf[1] =0x00;Lamp_Set_LED2_Level(1);}
+				else if(usart2_buf[1]==0x04){usart2_buf[1] =0x00;if(return_dangwei>0U)Lamp_Set_LED2_Level(return_dangwei-1U);}
+				else if(usart2_buf[1]==0x05){usart2_buf[1] =0x00;if(return_dangwei<3U)Lamp_Set_LED2_Level(return_dangwei+1U);}
 				if(return_dangwei==0)
 				{
 					LED2(0);
@@ -93,18 +187,18 @@ int main(void)
 				{
 					LED2(1);
 				}
-				else if(usart2_buf[1]==0x06){LED2(0);usart2_buf[1] =0x00;}
-				else if(usart2_buf[1]==0x09){LED2(1);LED1(1);RGB_LED1(100);LED3(1);usart2_buf[1] =0x00;}//´ò¿ªËùÓÐµÆ
-				else if(usart2_buf[1]==0x0A){LED2(0);LED1(0);RGB_LED1(0);LED3(0);usart2_buf[1] =0x00;}//¹Ø±ÕËùÓÐµÆ
+				else if(usart2_buf[1]==0x06){Lamp_Set_LED2_Level(0);usart2_buf[1] =0x00;}
+				else if(usart2_buf[1]==0x09){Lamp_Set_LED2_Level(4);Lamp_Set_LED1(1);Lamp_Set_RGB_Mode(1);Lamp_Set_LED3(1);usart2_buf[1] =0x00;}//æ‰“å¼€æ‰€æœ‰ç¯
+				else if(usart2_buf[1]==0x0A){Lamp_Set_LED2_Level(0);Lamp_Set_LED1(0);Lamp_Set_RGB_Mode(0);Lamp_Set_LED3(0);usart2_buf[1] =0x00;}//å…³é—­æ‰€æœ‰ç¯
 				
 				
-//////////////////////////Ê±¼äÈÕÆÚÏÔÊ¾////////////////////////////////////////////
-			    ///////////////ÈÕÆÚÏÔÊ¾/////////////
+//////////////////////////æ—¶é—´æ—¥æœŸæ˜¾ç¤º////////////////////////////////////////////
+			    ///////////////æ—¥æœŸæ˜¾ç¤º/////////////
 				OLED_ShowString(24,1,"-  -",OLED_6X8);
 				OLED_ShowNum(0,1,Time_Dat.Year,4,OLED_6X8);
 				OLED_ShowNum(30,1,Time_Dat.Month,2,OLED_6X8);
 				OLED_ShowNum(48,1,Time_Dat.Day,2,OLED_6X8);
-				///////////////Ê±¼äÏÔÊ¾/////////////
+				///////////////æ—¶é—´æ˜¾ç¤º/////////////
 				OLED_ShowString(90,1,":  :",OLED_6X8);
 				OLED_ShowNum(78,1,Time_Dat.Hour,2,OLED_6X8);
 				OLED_ShowNum(96,1,Time_Dat.Min,2,OLED_6X8);
@@ -112,18 +206,19 @@ int main(void)
 				
 			
 			
-//////////////////////////ÏÔÊ¾Ö÷½çÃæÑ¡Ïî////////////////////////////////////////////				
-				OLED_ShowChinese(35,17,"Ñ§Ï°Ä£Ê½");
-				OLED_ShowChinese(35,33,"ÉèÖÃÊ±¼ä");
-				OLED_ShowChinese(35,49,"ÏÔÊ¾Êý¾Ý");
+//////////////////////////æ˜¾ç¤ºä¸»ç•Œé¢é€‰é¡¹////////////////////////////////////////////				
+				OLED_ShowChinese(35,17,"\xD1\xA7\xCF\xB0\xC4\xA3\xCA\xBD");
+				OLED_ShowChinese(35,33,"\xC9\xE8\xD6\xC3\xCA\xB1\xBC\xE4");
+				OLED_ShowChinese(35,49,"\xCF\xD4\xCA\xBE\xCA\xFD\xBE\xDD");
 				OLED_ShowString(1,56,"OK",OLED_6X8);
 				OLED_ShowString(116,56,"BK",OLED_6X8);
 				
 				OLED_DrawCircle(28,Set_Main_GB[i],3,OLED_FILLED);
 				OLED_Update();
-//////////////////////////½øÈëÑ§Ï°Ä£Ê½½çÃæ////////////////////////////////////////////				
+//////////////////////////è¿›å…¥å­¦ä¹ æ¨¡å¼ç•Œé¢////////////////////////////////////////////				
 				while(Mode == 1 && i ==0)
 				{
+					Modbus_Poll();
 					OLED_Clear();
 					Key_Num = Get_Key();
 					switch(Key_Num)
@@ -131,22 +226,22 @@ int main(void)
 						case 0:
 							
 							DS1302_Read_GetTime();
-							///////////////ÈÕÆÚÏÔÊ¾/////////////
+							///////////////æ—¥æœŸæ˜¾ç¤º/////////////
 							OLED_ShowString(24,1,"-  -",OLED_6X8);
 							OLED_ShowNum(0,1,Time_Dat.Year,4,OLED_6X8);
 							OLED_ShowNum(30,1,Time_Dat.Month,2,OLED_6X8);
 							OLED_ShowNum(48,1,Time_Dat.Day,2,OLED_6X8);
-							///////////////Ê±¼äÏÔÊ¾/////////////
+							///////////////æ—¶é—´æ˜¾ç¤º/////////////
 							OLED_ShowString(90,1,":  :",OLED_6X8);
 							OLED_ShowNum(78,1,Time_Dat.Hour,2,OLED_6X8);
 							OLED_ShowNum(96,1,Time_Dat.Min,2,OLED_6X8);
 							OLED_ShowNum(114,1,Time_Dat.Sec,2,OLED_6X8);
 						
 							
-							///////////////OKºÍBKÏÔÊ¾/////////////
+							///////////////OKå’ŒBKæ˜¾ç¤º/////////////
 							OLED_ShowString(1,56,"OK",OLED_6X8);
 							OLED_ShowString(116,56,"BK",OLED_6X8);
-							OLED_ShowChinese(40,17,"ÉèÖÃÊ±¼ä");
+							OLED_ShowChinese(40,17,"\xC9\xE8\xD6\xC3\xCA\xB1\xBC\xE4");
 
 
 							if(stu_mode_gb == 0)
@@ -154,35 +249,36 @@ int main(void)
 								OLED_DrawCircle(35,41,2,OLED_FILLED);
 								OLED_ShowString(40,33,"1",OLED_8X16);
 								OLED_ShowString(40,49,"2",OLED_8X16);
-								OLED_ShowChinese(48,33,"Ð¡Ê±");
-								OLED_ShowChinese(48,49,"Ð¡Ê±");
+								OLED_ShowChinese(48,33,"\xD0\xA1\xCA\xB1");
+								OLED_ShowChinese(48,49,"\xD0\xA1\xCA\xB1");
 							}
 							else if(stu_mode_gb == 1)
 							{
 								OLED_DrawCircle(35,57,2,OLED_FILLED);
 								OLED_ShowString(40,33,"1",OLED_8X16);
 								OLED_ShowString(40,49,"2",OLED_8X16);
-								OLED_ShowChinese(48,33,"Ð¡Ê±");
-								OLED_ShowChinese(48,49,"Ð¡Ê±");
+								OLED_ShowChinese(48,33,"\xD0\xA1\xCA\xB1");
+								OLED_ShowChinese(48,49,"\xD0\xA1\xCA\xB1");
 							}
 							else if(stu_mode_gb == 2)
 							{
 								OLED_DrawCircle(35,57,2,OLED_FILLED);
 								OLED_ShowString(40,33,"2",OLED_8X16);
 								OLED_ShowString(40,49,"3",OLED_8X16);
-								OLED_ShowChinese(48,33,"Ð¡Ê±");
-								OLED_ShowChinese(48,49,"Ð¡Ê±");
+								OLED_ShowChinese(48,33,"\xD0\xA1\xCA\xB1");
+								OLED_ShowChinese(48,49,"\xD0\xA1\xCA\xB1");
 							}
 							else if(stu_mode_gb == 3)
 							{
 								OLED_DrawCircle(35,57,2,OLED_FILLED);
 								OLED_ShowString(40,33,"3",OLED_8X16);
 								OLED_ShowString(40,49,"5",OLED_8X16);
-								OLED_ShowChinese(48,33,"Ð¡Ê±");
-								OLED_ShowChinese(48,49,"Ð¡Ê±");
+								OLED_ShowChinese(48,33,"\xD0\xA1\xCA\xB1");
+								OLED_ShowChinese(48,49,"\xD0\xA1\xCA\xB1");
 							}
 							while(stu_page1 == 1)
 							{
+								Modbus_Poll();
 								OLED_Clear();
 								Key_Num = Get_Key();
 								switch(Key_Num)
@@ -193,18 +289,18 @@ int main(void)
 									    lrght  = Get_BH1750();
 										
 										
-										///////////////ÈÕÆÚÏÔÊ¾/////////////
+										///////////////æ—¥æœŸæ˜¾ç¤º/////////////
 									
 										OLED_ShowString(24,1,"-  -",OLED_6X8);
 										OLED_ShowNum(0,1,Time_Dat.Year,4,OLED_6X8);
 										OLED_ShowNum(30,1,Time_Dat.Month,2,OLED_6X8);
 										OLED_ShowNum(48,1,Time_Dat.Day,2,OLED_6X8);
-										///////////////Ê±¼äÏÔÊ¾/////////////
+										///////////////æ—¶é—´æ˜¾ç¤º/////////////
 										OLED_ShowString(90,1,":  :",OLED_6X8);
 										OLED_ShowNum(78,1,Time_Dat.Hour,2,OLED_6X8);
 										OLED_ShowNum(96,1,Time_Dat.Min,2,OLED_6X8);
 										OLED_ShowNum(114,1,Time_Dat.Sec,2,OLED_6X8);
-											///////////////OKºÍBKÏÔÊ¾/////////////
+											///////////////OKå’ŒBKæ˜¾ç¤º/////////////
 										OLED_ShowString(1,56,"OK",OLED_6X8);
 										OLED_ShowString(116,56,"BK",OLED_6X8);
 										
@@ -212,7 +308,7 @@ int main(void)
 										if(stu_mode_gb == 0)
 										{
 											OLED_Clear();
-											OLED_ShowChinese(40,17,"Ê£ÓàÊ±¼ä");
+											OLED_ShowChinese(40,17,"\xCA\xA3\xD3\xE0\xCA\xB1\xBC\xE4");
 											OLED_ShowString(56,33,":  :",OLED_8X16);
 											OLED_ShowNum(40,33,stu_time_buf[0],2,OLED_8X16);
 											OLED_ShowNum(64,33,stu_time_buf[1],2,OLED_8X16);
@@ -271,7 +367,7 @@ int main(void)
 										else if(stu_mode_gb == 1)
 										{
 											OLED_Clear();
-											OLED_ShowChinese(40,17,"Ê£ÓàÊ±¼ä");
+											OLED_ShowChinese(40,17,"\xCA\xA3\xD3\xE0\xCA\xB1\xBC\xE4");
 											OLED_ShowString(56,33,":  :",OLED_8X16);
 											OLED_ShowNum(40,33,stu_time_buf[0]+1,2,OLED_8X16);
 											OLED_ShowNum(64,33,stu_time_buf[1],2,OLED_8X16);
@@ -329,7 +425,7 @@ int main(void)
 										else if(stu_mode_gb == 2)
 										{
 											OLED_Clear();
-											OLED_ShowChinese(40,17,"Ê£ÓàÊ±¼ä");
+											OLED_ShowChinese(40,17,"\xCA\xA3\xD3\xE0\xCA\xB1\xBC\xE4");
 											OLED_ShowString(56,33,":  :",OLED_8X16);
 											OLED_ShowNum(40,33,stu_time_buf[0]+2,2,OLED_8X16);
 											OLED_ShowNum(64,33,stu_time_buf[1],2,OLED_8X16);
@@ -388,7 +484,7 @@ int main(void)
 										else if(stu_mode_gb == 3)
 										{
 											OLED_Clear();
-											OLED_ShowChinese(40,17,"Ê£ÓàÊ±¼ä");
+											OLED_ShowChinese(40,17,"\xCA\xA3\xD3\xE0\xCA\xB1\xBC\xE4");
 											OLED_ShowString(56,33,":  :",OLED_8X16);
 											OLED_ShowNum(40,33,stu_time_buf[0]+4,2,OLED_8X16);
 											OLED_ShowNum(64,33,stu_time_buf[1],2,OLED_8X16);
@@ -446,7 +542,7 @@ int main(void)
 										else if(stu_mode_gb == 4)
 										{
 											OLED_Clear();
-											OLED_ShowChinese(40,17,"Ê£ÓàÊ±¼ä");
+											OLED_ShowChinese(40,17,"\xCA\xA3\xD3\xE0\xCA\xB1\xBC\xE4");
 											OLED_ShowString(56,33,":  :",OLED_8X16);
 											OLED_ShowNum(40,33,0,2,OLED_8X16);
 											OLED_ShowNum(64,33,0,2,OLED_8X16);
@@ -502,28 +598,29 @@ int main(void)
 							}
 							while(stu_page2 ==1)
 							{
+								Modbus_Poll();
 								OLED_Clear();
 								Key_Num = Get_Key();
 								switch(Key_Num)
 								{
 									case 0:
 										DS1302_Read_GetTime();
-										///////////////ÈÕÆÚÏÔÊ¾/////////////
+										///////////////æ—¥æœŸæ˜¾ç¤º/////////////
 									
 										OLED_ShowString(24,1,"-  -",OLED_6X8);
 										OLED_ShowNum(0,1,Time_Dat.Year,4,OLED_6X8);
 										OLED_ShowNum(30,1,Time_Dat.Month,2,OLED_6X8);
 										OLED_ShowNum(48,1,Time_Dat.Day,2,OLED_6X8);
-										///////////////Ê±¼äÏÔÊ¾/////////////
+										///////////////æ—¶é—´æ˜¾ç¤º/////////////
 										OLED_ShowString(90,1,":  :",OLED_6X8);
 										OLED_ShowNum(78,1,Time_Dat.Hour,2,OLED_6X8);
 										OLED_ShowNum(96,1,Time_Dat.Min,2,OLED_6X8);
 										OLED_ShowNum(114,1,Time_Dat.Sec,2,OLED_6X8);
-											///////////////OKºÍBKÏÔÊ¾/////////////
+											///////////////OKå’ŒBKæ˜¾ç¤º/////////////
 										OLED_ShowString(1,56,"OK",OLED_6X8);
 										OLED_ShowString(116,56,"BK",OLED_6X8);
 										
-										OLED_ShowChinese(25,17,"×Ô¶¨ÒåÊ±¼ä");
+										OLED_ShowChinese(25,17,"\xD7\xD4\xB6\xA8\xD2\xE5\xCA\xB1\xBC\xE4");
 										OLED_ShowString(48,33,":  :  ",OLED_8X16);
 										OLED_ShowNum(32,33,stu_time_zdy_buf[0],2,OLED_8X16);
 										OLED_ShowNum(56,33,stu_time_zdy_buf[1],2,OLED_8X16);
@@ -543,28 +640,29 @@ int main(void)
 										OLED_Update();
 										while(stu_page3 ==1)
 										{
+											Modbus_Poll();
 											OLED_Clear();
 											Key_Num = Get_Key();
 											switch(Key_Num)
 											{
 												case 0:
 													DS1302_Read_GetTime();
-													///////////////ÈÕÆÚÏÔÊ¾/////////////
+													///////////////æ—¥æœŸæ˜¾ç¤º/////////////
 												
 													OLED_ShowString(24,1,"-  -",OLED_6X8);
 													OLED_ShowNum(0,1,Time_Dat.Year,4,OLED_6X8);
 													OLED_ShowNum(30,1,Time_Dat.Month,2,OLED_6X8);
 													OLED_ShowNum(48,1,Time_Dat.Day,2,OLED_6X8);
-													///////////////Ê±¼äÏÔÊ¾/////////////
+													///////////////æ—¶é—´æ˜¾ç¤º/////////////
 													OLED_ShowString(90,1,":  :",OLED_6X8);
 													OLED_ShowNum(78,1,Time_Dat.Hour,2,OLED_6X8);
 													OLED_ShowNum(96,1,Time_Dat.Min,2,OLED_6X8);
 													OLED_ShowNum(114,1,Time_Dat.Sec,2,OLED_6X8);
-														///////////////OKºÍBKÏÔÊ¾/////////////
+														///////////////OKå’ŒBKæ˜¾ç¤º/////////////
 													OLED_ShowString(1,56,"OK",OLED_6X8);
 													OLED_ShowString(116,56,"BK",OLED_6X8);
 																	
-													OLED_ShowChinese(33,17,"Ê£ÓàÊ±¼ä");
+													OLED_ShowChinese(33,17,"\xCA\xA3\xD3\xE0\xCA\xB1\xBC\xE4");
 													OLED_ShowString(48,33,":  :",OLED_8X16);
 													OLED_ShowNum(32,33,stu_time_zdy_buf[0],2,OLED_8X16);
 													OLED_ShowNum(56,33,stu_time_zdy_buf[1],2,OLED_8X16);
@@ -723,28 +821,29 @@ int main(void)
 						
 				}
 				
-//////////////////////////½øÈëÉèÖÃÊ±¼ä½çÃæ////////////////////////////////////////////				
+//////////////////////////è¿›å…¥è®¾ç½®æ—¶é—´ç•Œé¢////////////////////////////////////////////				
 				while((Mode == 1 && i ==1)||usart2_buf[1]==0x12)
 				{
+					Modbus_Poll();
 					OLED_Clear();
 					Key_Num = Get_Key();
 					switch(Key_Num)
 					{
 						case 0:
 							DS1302_Read_GetTime();
-							///////////////ÈÕÆÚÏÔÊ¾/////////////
+							///////////////æ—¥æœŸæ˜¾ç¤º/////////////
 							OLED_ShowString(24,1,"-  -",OLED_6X8);
 							OLED_ShowNum(0,1,Time_Dat.Year,4,OLED_6X8);
 							OLED_ShowNum(30,1,Time_Dat.Month,2,OLED_6X8);
 							OLED_ShowNum(48,1,Time_Dat.Day,2,OLED_6X8);
-							///////////////Ê±¼äÏÔÊ¾/////////////
+							///////////////æ—¶é—´æ˜¾ç¤º/////////////
 							OLED_ShowString(90,1,":  :",OLED_6X8);
 							OLED_ShowNum(78,1,Time_Dat.Hour,2,OLED_6X8);
 							OLED_ShowNum(96,1,Time_Dat.Min,2,OLED_6X8);
 							OLED_ShowNum(114,1,Time_Dat.Sec,2,OLED_6X8);
 							
 							
-							///////////////OKºÍBKÏÔÊ¾/////////////
+							///////////////OKå’ŒBKæ˜¾ç¤º/////////////
 							OLED_ShowString(1,56,"OK",OLED_6X8);
 							OLED_ShowString(116,56,"BK",OLED_6X8);
 							
@@ -892,28 +991,29 @@ int main(void)
 					}
 						
 				}
-//////////////////////////½øÈëÏÔÊ¾Êý¾Ý½çÃæ////////////////////////////////////////////				
+//////////////////////////è¿›å…¥æ˜¾ç¤ºæ•°æ®ç•Œé¢////////////////////////////////////////////				
 				while((Mode == 1 && i ==2)||usart2_buf[1]==0x0B)
 				{
+					Modbus_Poll();
 					OLED_Clear();
 					lrght = Get_BH1750();
 					Distance = Get_Distance();
 					Get_DHT11_Data(&Humi_Z,&Humi_X,&Tem_Z,&Tem_X);
-					OLED_ShowChinese(5,1,"¹âÕÕ¶È");
+					OLED_ShowChinese(5,1,"\xB9\xE2\xD5\xD5\xB6\xC8");
 					OLED_ShowString(53,1,":    lx",OLED_8X16);
 					OLED_ShowNum(61,1,lrght,4,OLED_8X16);
-					OLED_ShowChinese(5,17,"¾àÀë");
+					OLED_ShowChinese(5,17,"\xBE\xE0\xC0\xEB");
 					OLED_ShowString(53,17,":    cm",OLED_8X16);
 					OLED_ShowNum(61,17,Distance,4,OLED_8X16);
-					OLED_ShowChinese(5,33,"Êª¶È");
+					OLED_ShowChinese(5,33,"\xCA\xAA\xB6\xC8");
 					OLED_ShowString(53,33,":  . %",OLED_8X16);
 					OLED_ShowNum(61,33,Humi_Z,2,OLED_8X16);
 					OLED_ShowNum(85,33,Humi_X,1,OLED_8X16);
-					OLED_ShowChinese(5,49,"ÎÂ¶È");   
+					OLED_ShowChinese(5,49,"\xCE\xC2\xB6\xC8");   
 					OLED_ShowString(53,49,":  . C",OLED_8X16);
 					OLED_ShowNum(61,49,Tem_Z,2,OLED_8X16);
 					OLED_ShowNum(85,49,Tem_X,1,OLED_8X16);
-					///////////////OKºÍBKÏÔÊ¾/////////////
+					///////////////OKå’ŒBKæ˜¾ç¤º/////////////
 					
 					OLED_ShowString(116,56,"BK",OLED_6X8);
 					Key_Num = Get_Key();
@@ -930,9 +1030,10 @@ int main(void)
 					}
 					OLED_Update();
 				}
-//////////////////////////½øÈë·­×ª½çÃæ////////////////////////////////////////////
+//////////////////////////è¿›å…¥ç¿»è½¬ç•Œé¢////////////////////////////////////////////
 				while(return_page == 1)
 				{
+					Modbus_Poll();
 					OLED_Clear();
 					Key_Num = Get_Key();
 					
@@ -940,13 +1041,13 @@ int main(void)
 					{
 						case 0:
 						DS1302_Read_GetTime();
-//////////////////////////Ê±¼äÈÕÆÚÏÔÊ¾////////////////////////////////////////////
-						///////////////ÈÕÆÚÏÔÊ¾/////////////
+//////////////////////////æ—¶é—´æ—¥æœŸæ˜¾ç¤º////////////////////////////////////////////
+						///////////////æ—¥æœŸæ˜¾ç¤º/////////////
 						OLED_ShowString(24,1,"-  -",OLED_6X8);
 						OLED_ShowNum(0,1,Time_Dat.Year,4,OLED_6X8);
 						OLED_ShowNum(30,1,Time_Dat.Month,2,OLED_6X8);
 						OLED_ShowNum(48,1,Time_Dat.Day,2,OLED_6X8);
-						///////////////Ê±¼äÏÔÊ¾/////////////
+						///////////////æ—¶é—´æ˜¾ç¤º/////////////
 						OLED_ShowString(90,1,":  :",OLED_6X8);
 						OLED_ShowNum(78,1,Time_Dat.Hour,2,OLED_6X8);
 						OLED_ShowNum(96,1,Time_Dat.Min,2,OLED_6X8);
@@ -1062,7 +1163,7 @@ int main(void)
 									}
 									
 								}
-								if(rgb_led_speed ==1)			//ÖÐËÙ
+								if(rgb_led_speed ==1)			//ä¸­é€Ÿ
 								{
 									if(return_rgb_led_count>0&&return_rgb_led_count<=1000/2)
 									{
@@ -1141,7 +1242,7 @@ int main(void)
 										return_rgb_led_count = 0;
 									}
 								}
-									if(rgb_led_speed ==2)			//¿ìËÙ
+									if(rgb_led_speed ==2)			//å¿«é€Ÿ
 								{
 									if(return_rgb_led_count>0&&return_rgb_led_count<=1000/4)
 									{
@@ -1615,7 +1716,7 @@ int main(void)
 				
 			break;
 			case 1:
-				//È·ÈÏÎÒÃÇËùÑ¡ÔñµÄ¹¦ÄÜ²Ëµ¥
+				//ç¡®è®¤æˆ‘ä»¬æ‰€é€‰æ‹©çš„åŠŸèƒ½èœå•
 				OLED_Clear();
 				Delay_ms(1);
 				Mode = 1;

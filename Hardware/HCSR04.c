@@ -54,10 +54,10 @@ float Get_Distance(void)
     uint32_t T;
     float Distance = 0;
     
-    //È·±£·¢ËÍÇ°Òı½Å´¦ÓÚµÍµçÆ½
+    //ç¡®ä¿å‘é€å‰å¼•è„šå¤„äºä½ç”µå¹³
     GPIO_ResetBits(GPIOB,GPIO_Pin_6);
     
-    //·¢ËÍ´¥·¢ĞÅºÅ
+    //å‘é€è§¦å‘ä¿¡å·
     GPIO_SetBits(GPIOB,GPIO_Pin_6);
     Delay_us(10);
     GPIO_ResetBits(GPIOB,GPIO_Pin_6);

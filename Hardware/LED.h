@@ -16,6 +16,9 @@ void RGB_LED2(uint8_t Light);
 
 void RGB_LED3(uint8_t Light);
 
+void RGB_LED_SetMode(uint8_t Mode);
+void RGB_LED_EffectUpdate(uint8_t Mode, uint8_t Speed, uint16_t Phase);
+
 
 
 #endif

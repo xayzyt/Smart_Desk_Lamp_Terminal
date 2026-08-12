@@ -2,7 +2,7 @@
 #include "Key.h"
 #include "OLED.h"
 #include "LED.h"
-//Ã¿Ò»ºÁÃë½øÒ»´ÎÖÐ¶Ï
+//æ¯ä¸€æ¯«ç§’è¿›ä¸€æ¬¡ä¸­æ–­
 //ARR = 1000,PSC = 72-1
 void time1_Init(uint16_t ARR,uint16_t PSC)
 {
@@ -32,15 +32,17 @@ void time1_Init(uint16_t ARR,uint16_t PSC)
 //uint16_t GB_Count = 0;
 //uint8_t  GB_Radius = 1;
 uint8_t LED_Count = 0;
-extern uint8_t return_dangwei;
-uint16_t return_rgb_led_count = 0;
-uint8_t rgb_led_state = 0;
-extern uint8_t stu_mode_gb;
-extern int16_t stu_time_buf[3];
-uint16_t stu_count = 1000;//Ñ§Ï°Ê±¼ä±äÁ¿
-extern uint8_t stu_time_stop;
+extern volatile uint8_t return_dangwei;
+volatile uint16_t return_rgb_led_count = 0;
+volatile uint8_t rgb_led_state = 0;
+extern volatile uint8_t return_RGB;
+extern volatile uint8_t rgb_led_speed;
+extern volatile uint8_t stu_mode_gb;
+extern volatile int16_t stu_time_buf[3];
+uint16_t stu_count = 1000;//å­¦ä¹ æ—¶é—´å˜é‡
+extern volatile uint8_t stu_time_stop;
 uint16_t stu_zdy_count = 1000;
-extern int16_t stu_time_zdy_buf[3];
+extern volatile int16_t stu_time_zdy_buf[3];
 void TIM1_UP_IRQHandler(void)
 {
 	if(TIM_GetFlagStatus(TIM1,TIM_IT_Update) == SET)
@@ -74,7 +76,7 @@ void TIM1_UP_IRQHandler(void)
 				}
 			}
 		}
-		//×Ô¶¨ÒåÊ±¼äµ÷½Ú
+		//è‡ªå®šä¹‰æ—¶é—´è°ƒèŠ‚
 		if(stu_time_stop == 1)
 		{
 			stu_zdy_count--;
@@ -102,7 +104,7 @@ void TIM1_UP_IRQHandler(void)
 		{
 			
 		}
-		//IO¿ÚÄ£ÄâPWM²¨ÐÎ£¨usbled£©
+		//IOå£æ¨¡æ‹ŸPWMæ³¢å½¢ï¼ˆusbledï¼‰
 		LED_Count++;
 		if(LED_Count>3)
 		{
@@ -142,37 +144,14 @@ void TIM1_UP_IRQHandler(void)
 			}
 		}
 		
-		//ÈýÉ«µÆ¼ÆÊý¼ä¸ô
-		
-		if(rgb_led_state ==0 )			//ÉÁË¸µÆ
+		//ä¸‰è‰²ç¯åŠ¨æ€æ¨¡å¼åœ¨1msèŠ‚æ‹ä¸­æ›´æ–°ï¼Œä½¿æœ¬åœ°å’ŒModbusæŽ§åˆ¶è¡Œä¸ºä¸€è‡´
+		if(return_RGB >= 8U)
 		{
 			return_rgb_led_count++;
-			if(return_rgb_led_count>18000)
-			{
-				return_rgb_led_count = 0;
-				rgb_led_state = 1;
-			}
-		}
-		else if(rgb_led_state ==1)		//Ñ­»·ÉÁµÆ
-		{
-			return_rgb_led_count++;
-			if(return_rgb_led_count>14000)
-			{
-				return_rgb_led_count = 0;
-				rgb_led_state = 2;
-			}
-		}
-		else if(rgb_led_state ==2)		//Ñ­»·µÆ
-		{
-			return_rgb_led_count++;
-			if(return_rgb_led_count>7000)
-			{
-				return_rgb_led_count = 0;
-				rgb_led_state = 3;
-			}
+			RGB_LED_EffectUpdate(return_RGB, rgb_led_speed, return_rgb_led_count);
 		}
 		
-		//¶¯Ì¬¹â±êÂß¼­
+		//åŠ¨æ€å…‰æ ‡é€»è¾‘
 //		GB_Count++;
 //		if(GB_Count>0 && GB_Count <=1000)
 //		{

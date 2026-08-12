@@ -4,6 +4,8 @@
             "path": "."
         }
     ],
-    "settings": {},
+    "settings": {
+        "files.encoding": "utf8"
+    },
     "extensions": {}
 }

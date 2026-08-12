@@ -2,7 +2,7 @@
 #include "DHT11.h"
 #include "Delay.h"
 
-//½«IO¿ÚÉèÖÃÊä³öÄ£Ê½
+//å°†IOå£è®¾ç½®è¾“å‡ºæ¨¡å¼
 void DHT11_IO_OUT(void)
 {
 	RCC_APB2PeriphClockCmd(DHT11_CLK_GPIO,ENABLE);
@@ -16,7 +16,7 @@ void DHT11_IO_OUT(void)
 	
 }
 
-//½«IO¿ÚÉèÖÃÊäÈëÄ£Ê½
+//å°†IOå£è®¾ç½®è¾“å…¥æ¨¡å¼
 void DHT11_IO_IN(void)
 {
 	RCC_APB2PeriphClockCmd(DHT11_CLK_GPIO,ENABLE);
@@ -29,7 +29,7 @@ void DHT11_IO_IN(void)
 
 }
 
-//Ó¦´ğĞÅºÅ´¦Àí
+//åº”ç­”ä¿¡å·å¤„ç†
 uint16_t DHT11_Ack(void)
 {
 	uint16_t ACK;
@@ -44,7 +44,7 @@ uint16_t DHT11_Ack(void)
 	return ACK;
 }
 
-//»ñÈ¡Ò»¸öÎ»
+//è·å–ä¸€ä¸ªä½
 uint8_t DHT11_Read_Bit(void)
 {
 	uint8_t Count = 0;
@@ -63,7 +63,7 @@ uint8_t DHT11_Read_Bit(void)
 	}
 }
 
-//»ñÈ¡Ò»¸ö×Ö½Ú
+//è·å–ä¸€ä¸ªå­—èŠ‚
 uint8_t DHT11_Read_Byte(void)
 {
 	uint8_t i,Data = 0;

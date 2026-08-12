@@ -55,18 +55,17 @@ void SendArray(uint8_t *Array,uint16_t length)
 	}
 
 }
-uint8_t usart2_buf[2];
-uint8_t usart2_cnt=0;
+volatile uint8_t usart2_buf[2];
+volatile uint8_t usart2_cnt=0;
 void USART2_IRQHandler(void)
 {
-	if(USART_GetFlagStatus(USART2,USART_IT_RXNE)!=RESET)
+	if(USART_GetITStatus(USART2,USART_IT_RXNE)!=RESET)
 	{
 		if(usart2_cnt>=sizeof(usart2_buf))
 		{
 			usart2_cnt = 0;
 		}
-		usart2_buf[usart2_cnt++] = USART2->DR;
-		USART_ClearFlag(USART2,USART_IT_RXNE);
+		usart2_buf[usart2_cnt++] = (uint8_t)USART_ReceiveData(USART2);
 	}
 }
 
