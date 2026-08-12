@@ -34,6 +34,7 @@ void time1_Init(uint16_t ARR,uint16_t PSC)
 uint8_t LED_Count = 0;
 extern volatile uint8_t return_dangwei;
 volatile uint16_t return_rgb_led_count = 0;
+volatile uint32_t sensor_cache_tick = 0;
 volatile uint8_t rgb_led_state = 0;
 extern volatile uint8_t return_RGB;
 extern volatile uint8_t rgb_led_speed;
@@ -48,6 +49,7 @@ void TIM1_UP_IRQHandler(void)
 	if(TIM_GetFlagStatus(TIM1,TIM_IT_Update) == SET)
 	{
 		TIM_ClearITPendingBit(TIM1,TIM_IT_Update);
+		sensor_cache_tick++;
 		Key_Scan();
 		
 		if(stu_mode_gb ==0||stu_mode_gb ==1||stu_mode_gb ==2||stu_mode_gb ==3)

@@ -46,6 +46,10 @@ uint8_t stu_time_zdy_gb[3] = {32,56,80};
 uint8_t stu_page3 = 0;
 volatile uint8_t stu_time_stop=0;
 uint8_t stu_time_jg = 0;
+
+/* 每次只采集一种传感器，三种传感器约每 1.2 秒各更新一次缓存。 */
+#define SENSOR_CACHE_STEP_MS 400U
+
 /* 将十进制整数先转成字符串，再按十六进制文本解析。 */
 int hex_int_to_decimal(int hex_int) 
 {
@@ -140,6 +144,44 @@ void Lamp_Set_RGB_Speed(uint8_t Speed)
 	return_rgb_led_count = 0U;
 }
 
+static void Sensor_Cache_Update(void)
+{
+	static uint32_t LastUpdateTick = 0U;
+	static uint8_t SensorStep = 0U;
+	uint32_t CurrentTick = sensor_cache_tick;
+	float MeasuredDistance;
+
+	if ((uint32_t)(CurrentTick - LastUpdateTick) < SENSOR_CACHE_STEP_MS)
+	{
+		return;
+	}
+	LastUpdateTick = CurrentTick;
+
+	if (SensorStep == 0U)
+	{
+		lrght = Get_BH1750();
+	}
+	else if (SensorStep == 1U)
+	{
+		/* DHT11 校验失败时不会改写参数，因此会保留最近一次有效值。 */
+		Get_DHT11_Data(&Humi_Z, &Humi_X, &Tem_Z, &Tem_X);
+	}
+	else
+	{
+		MeasuredDistance = Get_Distance();
+		if (MeasuredDistance >= 0.0f)
+		{
+			Distance = MeasuredDistance;
+		}
+	}
+
+	SensorStep++;
+	if (SensorStep >= 3U)
+	{
+		SensorStep = 0U;
+	}
+}
+
 int main(void)
 {
 
@@ -165,6 +207,7 @@ int main(void)
 	{
 		/* Modbus 必须在主循环持续轮询，及时处理串口中断封存的完整帧。 */
 		Modbus_Poll();
+		Sensor_Cache_Update();
 		Key_Num = Get_Key();
 		
 		switch(Key_Num)
@@ -219,6 +262,7 @@ int main(void)
 				while(Mode == 1 && i ==0)
 				{
 					Modbus_Poll();
+					Sensor_Cache_Update();
 					OLED_Clear();
 					Key_Num = Get_Key();
 					switch(Key_Num)
@@ -279,16 +323,13 @@ int main(void)
 							while(stu_page1 == 1)
 							{
 								Modbus_Poll();
+								Sensor_Cache_Update();
 								OLED_Clear();
 								Key_Num = Get_Key();
 								switch(Key_Num)
 								{
 									case 0:
 										DS1302_Read_GetTime();
-										Distance = Get_Distance();
-									    lrght  = Get_BH1750();
-										
-										
 										///////////////日期显示/////////////
 									
 										OLED_ShowString(24,1,"-  -",OLED_6X8);
@@ -599,6 +640,7 @@ int main(void)
 							while(stu_page2 ==1)
 							{
 								Modbus_Poll();
+								Sensor_Cache_Update();
 								OLED_Clear();
 								Key_Num = Get_Key();
 								switch(Key_Num)
@@ -641,6 +683,7 @@ int main(void)
 										while(stu_page3 ==1)
 										{
 											Modbus_Poll();
+											Sensor_Cache_Update();
 											OLED_Clear();
 											Key_Num = Get_Key();
 											switch(Key_Num)
@@ -825,6 +868,7 @@ int main(void)
 				while((Mode == 1 && i ==1)||usart2_buf[1]==0x12)
 				{
 					Modbus_Poll();
+					Sensor_Cache_Update();
 					OLED_Clear();
 					Key_Num = Get_Key();
 					switch(Key_Num)
@@ -995,10 +1039,8 @@ int main(void)
 				while((Mode == 1 && i ==2)||usart2_buf[1]==0x0B)
 				{
 					Modbus_Poll();
+					Sensor_Cache_Update();
 					OLED_Clear();
-					lrght = Get_BH1750();
-					Distance = Get_Distance();
-					Get_DHT11_Data(&Humi_Z,&Humi_X,&Tem_Z,&Tem_X);
 					OLED_ShowChinese(5,1,"\xB9\xE2\xD5\xD5\xB6\xC8");
 					OLED_ShowString(53,1,":    lx",OLED_8X16);
 					OLED_ShowNum(61,1,lrght,4,OLED_8X16);
@@ -1034,6 +1076,7 @@ int main(void)
 				while(return_page == 1)
 				{
 					Modbus_Poll();
+					Sensor_Cache_Update();
 					OLED_Clear();
 					Key_Num = Get_Key();
 					

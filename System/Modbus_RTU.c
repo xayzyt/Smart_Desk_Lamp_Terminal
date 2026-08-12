@@ -1,8 +1,5 @@
 #include "Modbus_RTU.h"
 #include "RS485.h"
-#include "BH1750.h"
-#include "DHT11.h"
-#include "HCSR04.h"
 #include "LED.h"
 
 #define MODBUS_TIM                  TIM2
@@ -80,7 +77,7 @@ static void Modbus_AddByte(uint8_t Byte)
 	}
 }
 
-/* 输入寄存器映射（只读）：
+/* 输入寄存器映射（只读缓存，不在请求处理中阻塞采集）：
  * 0x0000 光照度，0x0001 温度×10，0x0002 湿度×10，
  * 0x0003 距离，0x0004 学习模式状态。
  */
@@ -88,22 +85,18 @@ static uint16_t Modbus_ReadInputRegister(uint16_t Address)
 {
 	uint32_t Value;
 
-		switch (Address)
+	switch (Address)
 	{
 		case 0x0000:        /* 光照度，单位 lx */
-			Get_BH1750();
 			Value = (uint32_t)(lrght + 0.5f);
 			break;
 		case 0x0001:        /* 温度，保留一位小数 */
-			Get_DHT11_Data(&Humi_Z, &Humi_X, &Tem_Z, &Tem_X);
 			Value = (uint32_t)Tem_Z * 10U + Tem_X;
 			break;
 		case 0x0002:        /* 湿度，保留一位小数 */
-			Get_DHT11_Data(&Humi_Z, &Humi_X, &Tem_Z, &Tem_X);
 			Value = (uint32_t)Humi_Z * 10U + Humi_X;
 			break;
 		case 0x0003:        /* 超声波距离，单位 cm */
-			Distance = Get_Distance();
 			Value = (uint32_t)(Distance + 0.5f);
 			break;
 		case 0x0004:        /* 学习模式状态 */
@@ -299,7 +292,7 @@ static void Modbus_HandleFrame(const uint8_t *Frame, uint16_t Length)
 			Modbus_SendException(Function, 0x03);
 			return;
 		}
-		for (i = 0; i < 6U; i++)
+		for (i = 0; i < 8U; i++)
 		{
 			Modbus_TxBuffer[i] = Frame[i];
 		}

@@ -1,5 +1,9 @@
 #include "stm32f10x.h"                  // Device header
 #include "Delay.h"
+
+/* TIM4 每个计数为 10us，40ms 足以覆盖 HC-SR04 的最大 Echo 脉宽。 */
+#define HCSR04_ECHO_TIMEOUT_TICKS 4000U
+
 void HC_SR04_IO_Init(void)
 {
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB,ENABLE);
@@ -45,7 +49,6 @@ uint32_t Get_Count(void)
     uint32_t T;
     T = TIM_GetCounter(TIM4) * 10;
     TIM_SetCounter(TIM4,0);
-    Delay_ms(50);
     return T;
 }    
 
@@ -62,17 +65,28 @@ float Get_Distance(void)
     Delay_us(10);
     GPIO_ResetBits(GPIOB,GPIO_Pin_6);
     
+	TIM_SetCounter(TIM4,0);
+	TIM4_ON();
     while(GPIO_ReadInputDataBit(GPIOB,GPIO_Pin_7) == 0)
     {
-        
+		if(TIM_GetCounter(TIM4) >= HCSR04_ECHO_TIMEOUT_TICKS)
+		{
+			TIM4_OFF();
+			TIM_SetCounter(TIM4,0);
+			return -1.0f;
+		}
     }
-	TIM4_ON();
+	TIM_SetCounter(TIM4,0);
     while(GPIO_ReadInputDataBit(GPIOB,GPIO_Pin_7) == 1)
     {
-        
+		if(TIM_GetCounter(TIM4) >= HCSR04_ECHO_TIMEOUT_TICKS)
+		{
+			TIM4_OFF();
+			TIM_SetCounter(TIM4,0);
+			return -1.0f;
+		}
     }
     TIM4_OFF();
-    Delay_ms(200);
     
     T = Get_Count();
     Distance = (T * 34.2)/200.0;
