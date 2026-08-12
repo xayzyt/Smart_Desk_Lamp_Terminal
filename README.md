@@ -10,7 +10,7 @@
 
 | 环境数据页面 | 本地主菜单 |
 | --- | --- |
-| ![环境数据页面](docs/images/sensor-dashboard.jpg) | ![本地控制菜单](docs/images/main-menu.jpg) |
+| ![环境数据页面](docs/images/sensor-dashboard.jpg) | ![本地控制菜单](docs/images/main-menu-industrial.png) |
 
 ## 主要功能
 
