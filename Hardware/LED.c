@@ -1,4 +1,4 @@
-#include "stm32f10x.h"                  // Device header
+#include "stm32f10x.h"                  /* 芯片设备头文件 */
 
 void LED_USB_Init(void)
 {
@@ -75,9 +75,9 @@ void RGB_LED3(uint8_t Light)
 
 }
 
-void RGB_LED_SetMode(uint8_t Mode)
+void RGB_LED_SetMode(uint8_t mode)
 {
-	switch (Mode)
+	switch (mode)
 	{
 		case 0: RGB_LED1(0); RGB_LED2(0); RGB_LED3(0); break;
 		case 1: RGB_LED1(100); RGB_LED2(0); RGB_LED3(0); break;
@@ -91,21 +91,21 @@ void RGB_LED_SetMode(uint8_t Mode)
 	}
 }
 
-void RGB_LED_EffectUpdate(uint8_t Mode, uint8_t Speed, uint16_t Phase)
+void RGB_LED_EffectUpdate(uint8_t mode, uint8_t speed, uint16_t phase)
 {
 	uint16_t Unit;
 	uint16_t Stage;
 	uint16_t Period;
 
-	if (Mode < 8U || Mode > 10U)
+	if (mode < 8U || mode > 10U)
 	{
 		return;
 	}
-	if (Speed == 0U)
+	if (speed == 0U)
 	{
 		Unit = 1000U;
 	}
-	else if (Speed == 1U)
+	else if (speed == 1U)
 	{
 		Unit = 500U;
 	}
@@ -114,10 +114,10 @@ void RGB_LED_EffectUpdate(uint8_t Mode, uint8_t Speed, uint16_t Phase)
 		Unit = 250U;
 	}
 
-	if (Mode == 8U)
+	if (mode == 8U)
 	{
 		Period = Unit * 18U;
-		Stage = (Phase % Period) / Unit;
+		Stage = (phase % Period) / Unit;
 		if (Stage == 0U || Stage == 2U || Stage == 4U)
 		{
 			RGB_LED1(100); RGB_LED2(0); RGB_LED3(0);
@@ -135,10 +135,10 @@ void RGB_LED_EffectUpdate(uint8_t Mode, uint8_t Speed, uint16_t Phase)
 			RGB_LED1(0); RGB_LED2(0); RGB_LED3(0);
 		}
 	}
-	else if (Mode == 9U)
+	else if (mode == 9U)
 	{
 		Period = Unit * 14U;
-		Stage = (Phase % Period) / Unit;
+		Stage = (phase % Period) / Unit;
 		if (Stage == 0U || Stage == 6U)
 		{
 			RGB_LED1(100); RGB_LED2(0); RGB_LED3(0);
@@ -163,7 +163,7 @@ void RGB_LED_EffectUpdate(uint8_t Mode, uint8_t Speed, uint16_t Phase)
 	else
 	{
 		Period = Unit * 7U;
-		Stage = (Phase % Period) / Unit;
+		Stage = (phase % Period) / Unit;
 		switch (Stage)
 		{
 			case 0: RGB_LED1(100); RGB_LED2(0); RGB_LED3(0); break;

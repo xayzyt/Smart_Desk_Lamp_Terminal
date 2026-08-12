@@ -1,4 +1,4 @@
-#include "stm32f10x.h"                  // Device header
+#include "stm32f10x.h"                  /* 芯片设备头文件 */
 #include "Delay.h"
 
 /* TIM4 每个计数为 10us，40ms 足以覆盖 HC-SR04 的最大 Echo 脉宽。 */
@@ -55,12 +55,10 @@ uint32_t Get_Count(void)
 float Get_Distance(void)
 {
     uint32_t T;
-    float Distance = 0;
+    float measured_distance_cm = 0;
     
-    //确保发送前引脚处于低电平
     GPIO_ResetBits(GPIOB,GPIO_Pin_6);
     
-    //发送触发信号
     GPIO_SetBits(GPIOB,GPIO_Pin_6);
     Delay_us(10);
     GPIO_ResetBits(GPIOB,GPIO_Pin_6);
@@ -89,6 +87,6 @@ float Get_Distance(void)
     TIM4_OFF();
     
     T = Get_Count();
-    Distance = (T * 34.2)/200.0;
-    return Distance / 10;
+    measured_distance_cm = (T * 34.2)/200.0;
+    return measured_distance_cm / 10;
 }

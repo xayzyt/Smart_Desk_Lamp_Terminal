@@ -3,7 +3,7 @@
 
 extern volatile uint32_t sensor_cache_tick;
 
-void time1_Init(uint16_t ARR,uint16_t PSC);
+void Timebase_TIM1_Init(uint16_t arr, uint16_t psc);
 
 #endif
 

@@ -1,8 +1,7 @@
-#include "stm32f10x.h"                  // Device header
+#include "stm32f10x.h"                  /* 芯片设备头文件 */
 #include "DHT11.h"
 #include "Delay.h"
 
-//将IO口设置输出模式
 void DHT11_IO_OUT(void)
 {
 	RCC_APB2PeriphClockCmd(DHT11_CLK_GPIO,ENABLE);
@@ -16,7 +15,6 @@ void DHT11_IO_OUT(void)
 	
 }
 
-//将IO口设置输入模式
 void DHT11_IO_IN(void)
 {
 	RCC_APB2PeriphClockCmd(DHT11_CLK_GPIO,ENABLE);
@@ -29,7 +27,6 @@ void DHT11_IO_IN(void)
 
 }
 
-//应答信号处理
 uint16_t DHT11_Ack(void)
 {
 	uint16_t ACK;
@@ -44,7 +41,6 @@ uint16_t DHT11_Ack(void)
 	return ACK;
 }
 
-//获取一个位
 uint8_t DHT11_Read_Bit(void)
 {
 	uint8_t Count = 0;
@@ -63,7 +59,6 @@ uint8_t DHT11_Read_Bit(void)
 	}
 }
 
-//获取一个字节
 uint8_t DHT11_Read_Byte(void)
 {
 	uint8_t i,Data = 0;
@@ -75,7 +70,7 @@ uint8_t DHT11_Read_Byte(void)
 	return Data;
 }
 
-void Get_DHT11_Data(uint8_t *Humi_Z,uint8_t *Humi_X,uint8_t *Tem_Z,uint8_t *Tem_X)
+void Get_DHT11_Data(uint8_t *humidity_integer,uint8_t *humidity_decimal,uint8_t *temperature_integer,uint8_t *temperature_decimal)
 {
 	uint8_t DHT11_Buf[5];
 	uint8_t i;
@@ -87,10 +82,10 @@ void Get_DHT11_Data(uint8_t *Humi_Z,uint8_t *Humi_X,uint8_t *Tem_Z,uint8_t *Tem_
 	}
 	if(DHT11_Buf[0]+DHT11_Buf[1]+DHT11_Buf[2]+DHT11_Buf[3]==DHT11_Buf[4])
 	{
-		*Humi_Z = DHT11_Buf[0];
-		*Humi_X = DHT11_Buf[1];
-		*Tem_Z = DHT11_Buf[2];
-		*Tem_X = DHT11_Buf[3];
+		*humidity_integer = DHT11_Buf[0];
+		*humidity_decimal = DHT11_Buf[1];
+		*temperature_integer = DHT11_Buf[2];
+		*temperature_decimal = DHT11_Buf[3];
 	}
 }
 

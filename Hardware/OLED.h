@@ -41,7 +41,7 @@ void OLED_ShowSignedNum(uint8_t X, uint8_t Y, int32_t Number, uint8_t Length, ui
 void OLED_ShowHexNum(uint8_t X, uint8_t Y, uint32_t Number, uint8_t Length, uint8_t FontSize);
 void OLED_ShowBinNum(uint8_t X, uint8_t Y, uint32_t Number, uint8_t Length, uint8_t FontSize);
 void OLED_ShowFloatNum(uint8_t X, uint8_t Y, double Number, uint8_t IntLength, uint8_t FraLength, uint8_t FontSize);
-/* OLED_ShowChinese uses two-byte GBK indexes; UI strings use explicit \xHH bytes. */
+/* OLED_ShowChinese 使用双字节 GBK 索引；界面中文字串使用显式 \xHH 字节。 */
 void OLED_ShowChinese(uint8_t X, uint8_t Y, char *Chinese);
 void OLED_ShowImage(uint8_t X, uint8_t Y, uint8_t Width, uint8_t Height, const uint8_t *Image);
 void OLED_Printf(uint8_t X, uint8_t Y, uint8_t FontSize, char *format, ...);

@@ -9,35 +9,35 @@
 /* 9600 bps、8N1 时，3.5 个字符时间约为 3.65 ms，用于判断一帧结束。 */
 #define MODBUS_FRAME_GAP_US         3650
 
-extern float lrght;
-extern float Distance;
-extern uint8_t Humi_Z;
-extern uint8_t Humi_X;
-extern uint8_t Tem_Z;
-extern uint8_t Tem_X;
+extern float ambient_lux;
+extern float proximity_distance_cm;
+extern uint8_t humidity_integer;
+extern uint8_t humidity_decimal;
+extern uint8_t temperature_integer;
+extern uint8_t temperature_decimal;
 
-extern uint8_t return_led1;
-extern volatile uint8_t return_led3;
-extern volatile uint8_t return_dangwei;
-extern volatile uint8_t return_RGB;
-extern volatile uint8_t rgb_led_speed;
-extern volatile uint8_t stu_mode_gb;
-extern volatile uint16_t return_rgb_led_count;
+extern uint8_t lighting_channel1_state;
+extern volatile uint8_t auxiliary_lighting_state;
+extern volatile uint8_t lighting_level;
+extern volatile uint8_t rgb_indicator_mode;
+extern volatile uint8_t rgb_indicator_speed;
+extern volatile uint8_t work_timer_preset_index;
+extern volatile uint16_t rgb_indicator_phase;
 
-extern void Lamp_Set_LED1(uint8_t State);
-extern void Lamp_Set_LED3(uint8_t State);
-extern void Lamp_Set_LED2_Level(uint8_t Level);
-extern void Lamp_Set_RGB_Mode(uint8_t Mode);
-extern void Lamp_Set_RGB_Speed(uint8_t Speed);
+extern void Lighting_Set_Channel1(uint8_t state);
+extern void Lighting_Set_Auxiliary(uint8_t state);
+extern void Lighting_Set_Level(uint8_t level);
+extern void Indicator_Set_RGBMode(uint8_t mode);
+extern void Indicator_Set_RGBSpeed(uint8_t speed);
 
 /* 接收中断写入当前缓冲区，主循环解析已经封存的另一块缓冲区。 */
 static uint8_t Modbus_RxBuffer[2][MODBUS_RX_BUFFER_SIZE];
-static volatile uint8_t Modbus_RxActive = 0;       //中断当前写入的缓冲区编号
-static volatile uint16_t Modbus_RxLength = 0;      //当前接收帧长度
-static volatile uint8_t Modbus_RxOverflow = 0;     //接收长度超过缓冲区标志
-static volatile uint8_t Modbus_FramePending = 0;   //存在待主循环处理的完整帧
-static volatile uint8_t Modbus_FrameIndex = 0;     //待处理帧所在缓冲区编号
-static volatile uint16_t Modbus_FrameLength = 0;   //待处理帧长度
+static volatile uint8_t Modbus_RxActive = 0;       /*中断当前写入的缓冲区编号 */
+static volatile uint16_t Modbus_RxLength = 0;      /*当前接收帧长度 */
+static volatile uint8_t Modbus_RxOverflow = 0;     /*接收长度超过缓冲区标志 */
+static volatile uint8_t Modbus_FramePending = 0;   /*存在待主循环处理的完整帧 */
+static volatile uint8_t Modbus_FrameIndex = 0;     /*待处理帧所在缓冲区编号 */
+static volatile uint16_t Modbus_FrameLength = 0;   /*待处理帧长度 */
 static uint8_t Modbus_TxBuffer[MODBUS_TX_BUFFER_SIZE];
 
 /* 使用 TIM2 检测 Modbus RTU 帧间隔，而不是依赖固定长度接收。 */
@@ -79,7 +79,7 @@ static void Modbus_AddByte(uint8_t Byte)
 
 /* 输入寄存器映射（只读缓存，不在请求处理中阻塞采集）：
  * 0x0000 光照度，0x0001 温度×10，0x0002 湿度×10，
- * 0x0003 距离，0x0004 学习模式状态。
+ * 0x0003 距离，0x0004 作业计时预设索引。
  */
 static uint16_t Modbus_ReadInputRegister(uint16_t Address)
 {
@@ -88,19 +88,19 @@ static uint16_t Modbus_ReadInputRegister(uint16_t Address)
 	switch (Address)
 	{
 		case 0x0000:        /* 光照度，单位 lx */
-			Value = (uint32_t)(lrght + 0.5f);
+			Value = (uint32_t)(ambient_lux + 0.5f);
 			break;
 		case 0x0001:        /* 温度，保留一位小数 */
-			Value = (uint32_t)Tem_Z * 10U + Tem_X;
+			Value = (uint32_t)temperature_integer * 10U + temperature_decimal;
 			break;
 		case 0x0002:        /* 湿度，保留一位小数 */
-			Value = (uint32_t)Humi_Z * 10U + Humi_X;
+			Value = (uint32_t)humidity_integer * 10U + humidity_decimal;
 			break;
 		case 0x0003:        /* 超声波距离，单位 cm */
-			Value = (uint32_t)(Distance + 0.5f);
+			Value = (uint32_t)(proximity_distance_cm + 0.5f);
 			break;
-		case 0x0004:        /* 学习模式状态 */
-			Value = stu_mode_gb;
+		case 0x0004:        /* 作业计时预设索引 */
+			Value = work_timer_preset_index;
 			break;
 		default:
 			Value = 0;
@@ -118,11 +118,11 @@ static uint16_t Modbus_ReadHoldingRegister(uint16_t Address)
 {
 	switch (Address)
 	{
-		case 0x0100: return return_led1;       /* 台灯1：0 关，1 开 */
-		case 0x0101: return return_dangwei;    /* 台灯2档位：0~4 */
-		case 0x0102: return return_RGB;        /* RGB模式：0~10 */
-		case 0x0103: return return_led3;       /* 大灯：0 关，1 开 */
-		case 0x0104: return rgb_led_speed;     /* RGB速度：0~2 */
+		case 0x0100: return lighting_channel1_state;       /* 照明通道1：0 关，1 开 */
+		case 0x0101: return lighting_level;    /* 照明档位：0~4 */
+		case 0x0102: return rgb_indicator_mode;        /* RGB模式：0~10 */
+		case 0x0103: return auxiliary_lighting_state;       /* 辅助照明：0 关，1 开 */
+		case 0x0104: return rgb_indicator_speed;     /* RGB速度：0~2 */
 		default: return 0;
 	}
 }
@@ -149,23 +149,23 @@ static uint8_t Modbus_WriteHoldingRegister(uint16_t Address, uint16_t Value)
 	{
 		case 0x0100:
 			if (Value > 1U) return 0;
-			Lamp_Set_LED1((uint8_t)Value);
+			Lighting_Set_Channel1((uint8_t)Value);
 			return 1;
 		case 0x0101:
 			if (Value > 4U) return 0;
-			Lamp_Set_LED2_Level((uint8_t)Value);
+			Lighting_Set_Level((uint8_t)Value);
 			return 1;
 		case 0x0102:
 			if (Value > 10U) return 0;
-			Lamp_Set_RGB_Mode((uint8_t)Value);
+			Indicator_Set_RGBMode((uint8_t)Value);
 			return 1;
 		case 0x0103:
 			if (Value > 1U) return 0;
-			Lamp_Set_LED3((uint8_t)Value);
+			Lighting_Set_Auxiliary((uint8_t)Value);
 			return 1;
 		case 0x0104:
 			if (Value > 2U) return 0;
-			Lamp_Set_RGB_Speed((uint8_t)Value);
+			Indicator_Set_RGBSpeed((uint8_t)Value);
 			return 1;
 		default:
 			return 0;

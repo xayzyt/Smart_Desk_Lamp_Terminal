@@ -14,5 +14,5 @@ void DHT11_IO_IN(void);
 uint16_t DHT11_Ack(void);
 uint8_t DHT11_Read_Bit(void);
 uint8_t DHT11_Read_Byte(void);
-void Get_DHT11_Data(uint8_t *Humi_Z,uint8_t *Humi_X,uint8_t *Tem_Z,uint8_t *Tem_X);
+void Get_DHT11_Data(uint8_t *humidity_integer,uint8_t *humidity_decimal,uint8_t *temperature_integer,uint8_t *temperature_decimal);
 #endif
